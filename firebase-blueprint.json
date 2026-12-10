@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserPrefs": {
+      "title": "UserPrefs",
+      "description": "User workspace preferences such as pinned favorite tool IDs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "favorites": {
+          "type": "array",
+          "description": "List of pinned tool IDs (max 16)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": ["ownerId", "favorites", "updatedAt"]
+    },
+    "CloudNote": {
+      "title": "CloudNote",
+      "description": "Online cloud-persisted user note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the note owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Note title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "content": {
+          "type": "string",
+          "description": "Note body content in plain text or Markdown.",
+          "maxLength": 50000
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the note is pinned at the top."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": ["ownerId", "title", "content", "pinned", "createdAt", "updatedAt"]
+    },
+    "CodeFile": {
+      "title": "CodeFile",
+      "description": "Cloud-saved code or text file created in the Coder editor.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the file owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Filename with extension.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "language": {
+          "type": "string",
+          "description": "Syntax highlighting mode.",
+          "enum": [
+            "plaintext",
+            "javascript",
+            "typescript",
+            "json",
+            "html",
+            "css",
+            "python",
+            "markdown"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "description": "File text content.",
+          "maxLength": 100000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": ["ownerId", "name", "language", "content", "createdAt", "updatedAt"]
+    },
+    "CloudTask": {
+      "title": "CloudTask",
+      "description": "Online cloud-synced checklist item.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the task owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "description": "Task description.",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is completed."
+        },
+        "priority": {
+          "type": "string",
+          "description": "Task priority level.",
+          "enum": ["low", "medium", "high"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": ["ownerId", "text", "completed", "priority", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/userPrefs/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrefs" },
+      "description": "Stores pinned tool favorites per authenticated user."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/CloudNote" },
+      "description": "Stores private cloud-synced user notes."
+    },
+    "/codeFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/CodeFile" },
+      "description": "Stores private cloud-synced code files from the Coder tool."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CloudTask" },
+      "description": "Stores private cloud-synced checklist tasks."
+    }
+  }
+}

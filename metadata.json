@@ -1,0 +1,6 @@
+{
+  "name": "DeskKit",
+  "description": "Everyday utility tools including a calculator, QR code generator, unit converter, password generator, percentage calculator, color contrast checker, text studio, and timer.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
