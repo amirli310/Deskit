@@ -4,7 +4,6 @@ import { CommandPalette } from './components/CommandPalette';
 import { OverviewGrid } from './components/OverviewGrid';
 import { ToolIcon } from './components/ToolIcon';
 import { AIAssistantTool } from './components/tools/AIAssistantTool';
-import { AIAssistantTool } from './components/tools/AIAssistantTool';
 import { CalculatorTool } from './components/tools/CalculatorTool';
 import { CloudNotesTool } from './components/tools/CloudNotesTool';
 import { CloudTasksTool } from './components/tools/CloudTasksTool';
@@ -239,8 +238,6 @@ export default function App() {
 
   const renderToolContent = () => {
     switch (activeTool) {
-      case 'ai-assistant':
-        return <AIAssistantTool />;
       case 'ai-assistant':
         return <AIAssistantTool />;
       case 'overview':
