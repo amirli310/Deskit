@@ -1,5 +1,6 @@
 export type ToolId =
   | 'overview'
+  | 'ai-assistant'
   | 'calculator'
   | 'qr-code'
   | 'qr-reader'
@@ -25,9 +26,10 @@ export type ToolId =
   | 'weather'
   | 'solar-date';
 
-export type ToolGroup = 'programming' | 'designing' | 'utilities';
+export type ToolGroup = 'ai' | 'programming' | 'designing' | 'utilities';
 
 export const TOOL_GROUPS: { id: ToolGroup; label: string }[] = [
+  { id: 'ai', label: 'Artificial Intelligence' },
   { id: 'programming', label: 'Programming' },
   { id: 'designing', label: 'Designing' },
   { id: 'utilities', label: 'Utilities' },
@@ -42,6 +44,13 @@ export interface ToolMeta {
 }
 
 export const TOOLS: ToolMeta[] = [
+  {
+    id: 'ai-assistant',
+    name: 'AI Assistant',
+    group: 'ai',
+    description: 'Chat with free and custom AI models, write, translate, summarize, code, and analyze images using your own API key.',
+    shortcut: '0',
+  },
   // Programming
   {
     id: 'coder',
