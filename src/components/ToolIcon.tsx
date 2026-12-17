@@ -1,7 +1,6 @@
 import {
   Braces,
   Bot,
-  Bot,
   Calculator,
   CalendarDays,
   CheckSquare,
