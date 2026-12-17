@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+    <linearGradient id="toolGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+  </defs>
+  <!-- Background with subtle rounded shape -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  
+  <!-- DeskKit Stylized Tool Grid Icon -->
+  <g filter="url(#shadow)" transform="translate(64, 64)">
+    <!-- Top-left: Calculator / Grid symbol -->
+    <rect x="36" y="36" width="136" height="136" rx="28" fill="#ffffff" fill-opacity="0.95" />
+    <rect x="64" y="64" width="32" height="32" rx="8" fill="#4f46e5" />
+    <rect x="112" y="64" width="32" height="32" rx="8" fill="#4f46e5" />
+    <rect x="64" y="112" width="32" height="32" rx="8" fill="#4f46e5" />
+    <rect x="112" y="112" width="32" height="32" rx="8" fill="#4f46e5" />
+    
+    <!-- Top-right: Code / Terminal angle brackets -->
+    <rect x="212" y="36" width="136" height="136" rx="28" fill="#312e81" />
+    <path d="M256 78 L236 104 L256 130" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M304 78 L324 104 L304 130" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+    <!-- Bottom-left: Design / Sliders & Tools -->
+    <rect x="36" y="212" width="136" height="136" rx="28" fill="#1e1b4b" />
+    <circle cx="84" cy="280" r="28" fill="url(#toolGrad)" />
+    <path d="M112 252 L144 280 L120 308 Z" fill="#60a5fa" />
+    
+    <!-- Bottom-right: Spark / Document symbol -->
+    <rect x="212" y="212" width="136" height="136" rx="28" fill="#ffffff" fill-opacity="0.95" />
+    <path d="M280 244 L280 316 M244 280 L316 280" stroke="#4f46e5" stroke-width="14" stroke-linecap="round" />
+  </g>
+</svg>

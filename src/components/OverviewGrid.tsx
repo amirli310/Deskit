@@ -115,7 +115,7 @@ export function OverviewGrid({
             Everyday tools, organized by workflow
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-            Sorted into Programming, Designing, and Utilities. Press 1–9 or Ctrl/Cmd+K to jump anywhere.
+            Sorted into AI, Programming, Designing, and Utilities. Press 0–9 or Ctrl/Cmd+K to jump anywhere.
           </p>
         </div>
 

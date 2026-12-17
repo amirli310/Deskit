@@ -4,8 +4,10 @@ import {
   Calculator,
   CalendarDays,
   CheckSquare,
+  Film,
   CloudSun,
   Code2,
+  FileSpreadsheet,
   FileText,
   Files,
   Globe,
@@ -21,10 +23,14 @@ import {
   Regex,
   Ruler,
   ScanLine,
+  Sliders,
   SlidersHorizontal,
   StickyNote,
   Table2,
   Timer,
+  Video,
+  PlaySquare,
+  FileSearch,
 } from 'lucide-react';
 import type { ToolId } from '../types/tools';
 
@@ -35,8 +41,6 @@ interface ToolIconProps {
 
 export function ToolIcon({ id, className = 'w-4 h-4' }: ToolIconProps) {
   switch (id) {
-    case 'ai-assistant':
-      return <Bot className={className} />;
     case 'ai-assistant':
       return <Bot className={className} />;
     case 'overview':
@@ -89,5 +93,15 @@ export function ToolIcon({ id, className = 'w-4 h-4' }: ToolIconProps) {
       return <CloudSun className={className} />;
     case 'solar-date':
       return <CalendarDays className={className} />;
+    case 'pro-image-editor':
+      return <Sliders className={className} />;
+    case 'pro-video-editor':
+      return <Film className={className} />;
+    case 'doc-scanner':
+      return <ScanLine className={className} />;
+    case 'media-player':
+      return <PlaySquare className={className} />;
+    case 'office-editor':
+      return <FileSpreadsheet className={className} />;
   }
 }

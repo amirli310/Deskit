@@ -1,60 +1,86 @@
 import {
-  Crop,
+  Sliders,
   Download,
+  Image as ImageIcon,
+  RotateCw,
   FlipHorizontal,
   FlipVertical,
-  Image as ImageIcon,
-  RotateCcw,
-  RotateCw,
+  Undo,
+  Redo,
   Upload,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { CopyButton } from '../CopyButton';
 
-type CropRatio = 'original' | '1:1' | '16:9' | '4:3' | '3:4';
-type ExportFmt = 'image/png' | 'image/jpeg' | 'image/webp';
-
-interface Adjustments {
+interface HistoryState {
   brightness: number;
   contrast: number;
-  saturate: number;
-  grayscale: number;
+  saturation: number;
   sepia: number;
-  blur: number;
+  grayscale: number;
   hue: number;
+  blur: number;
+  sharpen: boolean;
+  vignette: boolean;
+  invert: boolean;
+  rotation: number; // 0, 90, 180, 270
+  flipH: boolean;
+  flipV: boolean;
 }
 
-const DEFAULT_ADJ: Adjustments = {
+const DEFAULT_STATE: HistoryState = {
   brightness: 100,
   contrast: 100,
-  saturate: 100,
-  grayscale: 0,
+  saturation: 100,
   sepia: 0,
-  blur: 0,
+  grayscale: 0,
   hue: 0,
+  blur: 0,
+  sharpen: false,
+  vignette: false,
+  invert: false,
+  rotation: 0,
+  flipH: false,
+  flipV: false,
 };
 
-const FILTER_PRESETS: { name: string; adj: Adjustments }[] = [
-  { name: 'Normal', adj: DEFAULT_ADJ },
-  { name: 'Vivid', adj: { ...DEFAULT_ADJ, contrast: 112, saturate: 135 } },
-  { name: 'Noir', adj: { ...DEFAULT_ADJ, contrast: 120, grayscale: 100 } },
-  { name: 'Vintage', adj: { ...DEFAULT_ADJ, brightness: 105, contrast: 95, saturate: 85, sepia: 45 } },
-  { name: 'Crisp', adj: { ...DEFAULT_ADJ, brightness: 103, contrast: 115, saturate: 108 } },
+const FILTERS = [
+  { name: 'Normal', state: DEFAULT_STATE },
+  {
+    name: 'Vivid',
+    state: { ...DEFAULT_STATE, brightness: 105, contrast: 125, saturation: 135 },
+  },
+  {
+    name: 'Noir',
+    state: { ...DEFAULT_STATE, grayscale: 100, contrast: 130, brightness: 95 },
+  },
+  {
+    name: 'Vintage',
+    state: { ...DEFAULT_STATE, sepia: 60, contrast: 110, brightness: 95 },
+  },
+  {
+    name: 'Cinematic',
+    state: { ...DEFAULT_STATE, contrast: 120, saturation: 110, brightness: 90, vignette: true },
+  },
+  {
+    name: 'Cool Tone',
+    state: { ...DEFAULT_STATE, hue: 190, saturation: 115, brightness: 102 },
+  },
 ];
 
 export function ImageEditorTool() {
-  const [sourceUrl, setSourceUrl] = useState('');
-  const [fileName, setFileName] = useState('edited-image');
-  const [adj, setAdj] = useState<Adjustments>(DEFAULT_ADJ);
-  const [rotation, setRotation] = useState<number>(0); // 0, 90, 180, 270
-  const [flipH, setFlipH] = useState<boolean>(false);
-  const [flipV, setFlipV] = useState<boolean>(false);
-  const [cropRatio, setCropRatio] = useState<CropRatio>('original');
-  const [format, setFormat] = useState<ExportFmt>('image/png');
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [outputDims, setOutputDims] = useState({ w: 0, h: 0 });
+  const [sourceUrl, setSourceUrl] = useState<string>('');
+  const [fileName, setFileName] = useState<string>('edited-image');
+  const [state, setState] = useState<HistoryState>(DEFAULT_STATE);
+  const [history, setHistory] = useState<HistoryState[]>([DEFAULT_STATE]);
+  const [historyIdx, setHistoryIdx] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<'adjust' | 'filters' | 'transform'>('adjust');
+
+  const [outputUrl, setOutputUrl] = useState<string>('');
+  const [outputSize, setOutputSize] = useState<number>(0);
+  const [processing, setProcessing] = useState<boolean>(false);
 
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -63,54 +89,11 @@ export function ImageEditorTool() {
     };
   }, [sourceUrl]);
 
-  const drawCanvas = useCallback(() => {
-    const img = imgRef.current;
-    const canvas = canvasRef.current;
-    if (!img || !canvas) return;
-
-    const swapped = rotation % 180 !== 0;
-    const baseW = swapped ? img.naturalHeight : img.naturalWidth;
-    const baseH = swapped ? img.naturalWidth : img.naturalHeight;
-
-    // Compute centered crop dimensions
-    let cropW = baseW;
-    let cropH = baseH;
-    if (cropRatio !== 'original') {
-      const [rw, rh] = cropRatio.split(':').map(Number);
-      const targetRatio = rw / rh;
-      const currentRatio = baseW / baseH;
-      if (currentRatio > targetRatio) {
-        cropW = Math.round(baseH * targetRatio);
-      } else {
-        cropH = Math.round(baseW / targetRatio);
-      }
-    }
-
-    canvas.width = cropW;
-    canvas.height = cropH;
-    setOutputDims({ w: cropW, h: cropH });
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, cropW, cropH);
-    if (format === 'image/jpeg') {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, cropW, cropH);
-    }
-
-    ctx.save();
-    ctx.filter = `brightness(${adj.brightness}%) contrast(${adj.contrast}%) saturate(${adj.saturate}%) grayscale(${adj.grayscale}%) sepia(${adj.sepia}%) blur(${adj.blur}px) hue-rotate(${adj.hue}deg)`;
-    ctx.translate(cropW / 2, cropH / 2);
-    ctx.rotate((rotation * Math.PI) / 180);
-    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-    ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-    ctx.restore();
-  }, [adj, rotation, flipH, flipV, cropRatio, format]);
-
   useEffect(() => {
-    if (sourceUrl) drawCanvas();
-  }, [sourceUrl, drawCanvas]);
+    return () => {
+      if (outputUrl) URL.revokeObjectURL(outputUrl);
+    };
+  }, [outputUrl]);
 
   const loadFile = (file: File) => {
     if (!file.type.startsWith('image/')) return;
@@ -118,16 +101,11 @@ export function ImageEditorTool() {
     const img = new window.Image();
     img.onload = () => {
       imgRef.current = img;
-      setSourceUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
+      setSourceUrl(url);
       setFileName(file.name.replace(/\.[^.]+$/, '') || 'edited-image');
-      setAdj(DEFAULT_ADJ);
-      setRotation(0);
-      setFlipH(false);
-      setFlipV(false);
-      setCropRatio('original');
+      setState(DEFAULT_STATE);
+      setHistory([DEFAULT_STATE]);
+      setHistoryIdx(0);
     };
     img.src = url;
   };
@@ -138,260 +116,391 @@ export function ImageEditorTool() {
     e.target.value = '';
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) loadFile(file);
+  const pushState = (next: HistoryState) => {
+    const trimmed = history.slice(0, historyIdx + 1);
+    setHistory([...trimmed, next]);
+    setHistoryIdx(trimmed.length);
+    setState(next);
   };
 
-  const resetAll = () => {
-    setAdj(DEFAULT_ADJ);
-    setRotation(0);
-    setFlipH(false);
-    setFlipV(false);
-    setCropRatio('original');
+  const updateState = (patch: Partial<HistoryState>) => {
+    const next = { ...state, ...patch };
+    setState(next);
   };
+
+  const commitState = (next: HistoryState) => {
+    pushState(next);
+  };
+
+  const handleUndo = () => {
+    if (historyIdx > 0) {
+      const idx = historyIdx - 1;
+      setHistoryIdx(idx);
+      setState(history[idx]);
+    }
+  };
+
+  const handleRedo = () => {
+    if (historyIdx < history.length - 1) {
+      const idx = historyIdx + 1;
+      setHistoryIdx(idx);
+      setState(history[idx]);
+    }
+  };
+
+  // Render on canvas and generate output blob
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img || !sourceUrl) return;
+
+    setProcessing(true);
+    const canvas = document.createElement('canvas');
+    let w = img.naturalWidth;
+    let h = img.naturalHeight;
+
+    if (state.rotation === 90 || state.rotation === 270) {
+      canvas.width = h;
+      canvas.height = w;
+    } else {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      setProcessing(false);
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((state.rotation * Math.PI) / 180);
+    if (state.flipH) ctx.scale(-1, 1);
+    if (state.flipV) ctx.scale(1, -1);
+
+    // Apply CSS filters
+    const filterStrs: string[] = [];
+    if (state.brightness !== 100) filterStrs.push(`brightness(${state.brightness}%)`);
+    if (state.contrast !== 100) filterStrs.push(`contrast(${state.contrast}%)`);
+    if (state.saturation !== 100) filterStrs.push(`saturate(${state.saturation}%)`);
+    if (state.sepia > 0) filterStrs.push(`sepia(${state.sepia}%)`);
+    if (state.grayscale > 0) filterStrs.push(`grayscale(${state.grayscale}%)`);
+    if (state.hue !== 0) filterStrs.push(`hue-rotate(${state.hue}deg`);
+    if (state.blur > 0) filterStrs.push(`blur(${state.blur}px)`);
+    if (state.invert) filterStrs.push(`invert(100%)`);
+
+    ctx.filter = filterStrs.length > 0 ? filterStrs.join(' ') : 'none';
+    ctx.drawImage(img, -w / 2, -h / 2);
+    ctx.restore();
+
+    // Sharpen matrix pass if enabled
+    if (state.sharpen) {
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imgData.data;
+      const w2 = canvas.width;
+      const h2 = canvas.height;
+      const kat = [0, -1, 0, -1, 5, -1, 0, -1, 0];
+      const copy = new Uint8ClampedArray(data);
+      for (let y = 1; y < h2 - 1; y++) {
+        for (let x = 1; x < w2 - 1; x++) {
+          let r = 0, g = 0, b = 0;
+          let kIdx = 0;
+          for (let ky = -1; ky <= 1; ky++) {
+            for (let kx = -1; kx <= 1; kx++) {
+              const idx = ((y + ky) * w2 + (x + kx)) * 4;
+              const weight = kat[kIdx++];
+              r += copy[idx] * weight;
+              g += copy[idx + 1] * weight;
+              b += copy[idx + 2] * weight;
+            }
+          }
+          const idx = (y * w2 + x) * 4;
+          data[idx] = Math.min(255, Math.max(0, r));
+          data[idx + 1] = Math.min(255, Math.max(0, g));
+          data[idx + 2] = Math.min(255, Math.max(0, b));
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    // Vignette radial gradient overlay
+    if (state.vignette) {
+      const gradient = ctx.createRadialGradient(
+        canvas.width / 2,
+        canvas.height / 2,
+        Math.min(canvas.width, canvas.height) * 0.3,
+        canvas.width / 2,
+        canvas.height / 2,
+        Math.max(canvas.width, canvas.height) * 0.75
+      );
+      gradient.addColorStop(0, 'rgba(0,0,0,0)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0.55)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setProcessing(false);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      setOutputUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setOutputSize(blob.size);
+      setProcessing(false);
+    }, 'image/webp', 0.92);
+  }, [sourceUrl, state]);
 
   const handleDownload = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ext = format === 'image/png' ? 'png' : format === 'image/jpeg' ? 'jpg' : 'webp';
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `${fileName}-edited.${ext}`;
-        link.click();
-        URL.revokeObjectURL(url);
-      },
-      format,
-      format === 'image/png' ? undefined : 0.92
-    );
+    if (!outputUrl) return;
+    const link = document.createElement('a');
+    link.href = outputUrl;
+    link.download = `${fileName}-edited.webp`;
+    link.click();
   };
 
   return (
     <div className="space-y-6">
       {!sourceUrl ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          className={`rounded-xl border-2 border-dashed p-12 text-center transition-colors ${
-            isDragging
-              ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30'
-              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900'
-          }`}
-        >
-          <ImageIcon className="w-10 h-10 mx-auto text-slate-400 dark:text-slate-500" />
+        <div className="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-12 text-center">
+          <ImageIcon className="w-10 h-10 mx-auto text-slate-400" />
           <div className="mt-4 space-y-1">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Drop an image to edit
+              Professional Image Editor
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Rotate, flip, crop, and adjust colors or filters locally in your browser.
+              Advanced color grading, filters, vignette, sharpening, rotation, and export.
             </p>
           </div>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white hover:bg-indigo-700 cursor-pointer"
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
           >
             <Upload className="w-4 h-4" />
-            <span>Choose Image</span>
+            <span>Open Image</span>
           </button>
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp"
+            accept="image/*"
             onChange={handleFileInput}
             className="hidden"
           />
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Canvas Viewport */}
-          <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                {outputDims.w} × {outputDims.h} px
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                >
-                  Open another
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleFileInput}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={resetAll}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 flex items-center justify-center min-h-[380px] overflow-hidden">
-              <canvas
-                ref={canvasRef}
-                className="max-w-full max-h-[460px] object-contain rounded shadow-xs"
-              />
-            </div>
-
-            {/* Transform Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setRotation((r) => (r + 270) % 360)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Rotate L</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRotation((r) => (r + 90) % 360)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                  <span>Rotate R</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFlipH((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer ${
-                    flipH
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  <FlipHorizontal className="w-3.5 h-3.5" />
-                  <span>Flip H</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFlipV((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer ${
-                    flipV
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  <FlipVertical className="w-3.5 h-3.5" />
-                  <span>Flip V</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <Crop className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  aria-label="Aspect ratio crop"
-                  value={cropRatio}
-                  onChange={(e) => setCropRatio(e.target.value as CropRatio)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200"
-                >
-                  <option value="original">Original Ratio</option>
-                  <option value="1:1">1:1 Square</option>
-                  <option value="16:9">16:9 Widescreen</option>
-                  <option value="4:3">4:3 Standard</option>
-                  <option value="3:4">3:4 Portrait</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Adjustments & Export */}
-          <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 space-y-5">
-            <div className="space-y-2">
-              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                Filter Presets
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {FILTER_PRESETS.map((p) => (
+          {/* Controls Sidebar */}
+          <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                {(['adjust', 'filters', 'transform'] as const).map((tab) => (
                   <button
-                    key={p.name}
+                    key={tab}
                     type="button"
-                    onClick={() => setAdj(p.adj)}
-                    className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-500/60 cursor-pointer"
+                    onClick={() => setActiveTab(tab)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize cursor-pointer ${
+                      activeTab === tab
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
                   >
-                    {p.name}
+                    {tab}
                   </button>
                 ))}
               </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={historyIdx <= 0}
+                  aria-label="Undo"
+                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  <Undo className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={historyIdx >= history.length - 1}
+                  aria-label="Redo"
+                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-40 cursor-pointer"
+                >
+                  <Redo className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
-            <div className="space-y-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-              {(
-                [
-                  { key: 'brightness', label: 'Brightness', min: 40, max: 180, unit: '%' },
-                  { key: 'contrast', label: 'Contrast', min: 40, max: 180, unit: '%' },
-                  { key: 'saturate', label: 'Saturation', min: 0, max: 200, unit: '%' },
-                  { key: 'grayscale', label: 'Grayscale', min: 0, max: 100, unit: '%' },
-                  { key: 'sepia', label: 'Sepia', min: 0, max: 100, unit: '%' },
-                  { key: 'hue', label: 'Hue Shift', min: 0, max: 360, unit: '°' },
-                  { key: 'blur', label: 'Blur', min: 0, max: 12, unit: 'px' },
-                ] as const
-              ).map((slider) => (
-                <div key={slider.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor={`adj-${slider.key}`} className="text-slate-700 dark:text-slate-300">
-                      {slider.label}
-                    </label>
-                    <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {adj[slider.key]}{slider.unit}
-                    </span>
-                  </div>
-                  <input
-                    id={`adj-${slider.key}`}
-                    type="range"
-                    min={slider.min}
-                    max={slider.max}
-                    value={adj[slider.key]}
-                    onChange={(e) =>
-                      setAdj((prev) => ({ ...prev, [slider.key]: Number(e.target.value) }))
-                    }
-                    className="w-full accent-indigo-600 cursor-pointer"
-                  />
+            {activeTab === 'adjust' && (
+              <div className="space-y-4">
+                {[
+                  { label: 'Brightness', key: 'brightness', min: 0, max: 200, unit: '%' },
+                  { label: 'Contrast', key: 'contrast', min: 0, max: 200, unit: '%' },
+                  { label: 'Saturation', key: 'saturation', min: 0, max: 200, unit: '%' },
+                  { label: 'Sepia', key: 'sepia', min: 0, max: 100, unit: '%' },
+                  { label: 'Grayscale', key: 'grayscale', min: 0, max: 100, unit: '%' },
+                  { label: 'Hue Rotate', key: 'hue', min: -180, max: 180, unit: '°' },
+                  { label: 'Blur', key: 'blur', min: 0, max: 20, unit: 'px' },
+                ].map((slider) => {
+                  const val = Number(state[slider.key as keyof HistoryState]);
+                  return (
+                    <div key={slider.key} className="space-y-1">
+                      <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+                        <span>{slider.label}</span>
+                        <span className="font-mono tabular-nums">{val}{slider.unit}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={slider.min}
+                        max={slider.max}
+                        value={val}
+                        onChange={(e) => updateState({ [slider.key]: Number(e.target.value) })}
+                        onMouseUp={() => commitState(state)}
+                        onTouchEnd={() => commitState(state)}
+                        className="w-full accent-indigo-600 cursor-pointer"
+                      />
+                    </div>
+                  );
+                })}
+
+                <div className="pt-2 flex flex-wrap gap-3">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={state.sharpen}
+                      onChange={(e) => {
+                        const next = { ...state, sharpen: e.target.checked };
+                        setState(next);
+                        commitState(next);
+                      }}
+                      className="rounded border-slate-300 text-indigo-600"
+                    />
+                    <span>Sharpen filter</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={state.vignette}
+                      onChange={(e) => {
+                        const next = { ...state, vignette: e.target.checked };
+                        setState(next);
+                        commitState(next);
+                      }}
+                      className="rounded border-slate-300 text-indigo-600"
+                    />
+                    <span>Cinematic Vignette</span>
+                  </label>
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
-              <select
-                aria-label="Export format"
-                value={format}
-                onChange={(e) => setFormat(e.target.value as ExportFmt)}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-800 dark:text-slate-200"
-              >
-                <option value="image/png">PNG</option>
-                <option value="image/jpeg">JPG</option>
-                <option value="image/webp">WebP</option>
-              </select>
-              <button
-                type="button"
-                onClick={handleDownload}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg bg-indigo-600 dark:bg-indigo-500 text-white hover:bg-indigo-700 cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Image</span>
-              </button>
+            {activeTab === 'filters' && (
+              <div className="grid grid-cols-2 gap-3">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.name}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...DEFAULT_STATE, ...f.state };
+                      setState(next);
+                      commitState(next);
+                    }}
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-left hover:border-indigo-500 cursor-pointer space-y-1"
+                  >
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      {f.name}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'transform' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = { ...state, rotation: (state.rotation + 90) % 360 };
+                      setState(next);
+                      commitState(next);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <RotateCw className="w-4 h-4" />
+                    <span>Rotate 90°</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = { ...state, flipH: !state.flipH };
+                      setState(next);
+                      commitState(next);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <FlipHorizontal className="w-4 h-4" />
+                    <span>Flip Horizontal</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = { ...state, flipV: !state.flipV };
+                      setState(next);
+                      commitState(next);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <FlipVertical className="w-4 h-4" />
+                    <span>Flip Vertical</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setState(DEFAULT_STATE);
+                      commitState(DEFAULT_STATE);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Sliders className="w-4 h-4" />
+                    <span>Reset All</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={!outputUrl || processing}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download Edited Image</span>
+            </button>
+          </div>
+
+          {/* Canvas Preview */}
+          <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>Preview</span>
+              <span className="font-mono tabular-nums">{(outputSize / 1024).toFixed(1)} KB</span>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 flex items-center justify-center min-h-[400px]">
+              {outputUrl ? (
+                <img
+                  src={outputUrl}
+                  alt="Edited preview"
+                  className="max-h-[450px] w-auto object-contain rounded"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <p className="text-xs text-slate-500">Processing...</p>
+              )}
             </div>
           </div>
         </div>

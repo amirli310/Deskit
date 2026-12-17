@@ -1,7 +1,9 @@
 import { Download, Menu, Moon, Search, Star, Sun, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { OverviewGrid } from './components/OverviewGrid';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { ToolIcon } from './components/ToolIcon';
 import { AIAssistantTool } from './components/tools/AIAssistantTool';
 import { CalculatorTool } from './components/tools/CalculatorTool';
@@ -28,6 +30,10 @@ import { TimerStopwatchTool } from './components/tools/TimerStopwatchTool';
 import { TimezoneDateTool } from './components/tools/TimezoneDateTool';
 import { UnitConverterTool } from './components/tools/UnitConverterTool';
 import { WeatherTool } from './components/tools/WeatherTool';
+import { ProVideoEditorTool } from './components/tools/VideoEditorTool';
+import { DocumentScannerTool } from './components/tools/DocumentScannerTool';
+import { MediaPlayerTool } from './components/tools/MediaPlayerTool';
+import { OfficeEditorTool } from './components/tools/OfficeEditorTool';
 import { useFavorites } from './hooks/useFavorites';
 import { useTheme } from './hooks/useTheme';
 import { TOOL_GROUPS, TOOLS, getGroupLabel, type ToolId } from './types/tools';
@@ -222,7 +228,8 @@ export default function App() {
       </nav>
 
       {typeof window !== 'undefined' && window.location.protocol !== 'file:' && (
-        <div className="p-3 border-t border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="p-3 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-2">
+          <PWAInstallButton variant="sidebar" />
           <a
             href="./deskkit.html"
             download="deskkit-offline.html"
@@ -297,6 +304,16 @@ export default function App() {
         return <WeatherTool />;
       case 'solar-date':
         return <SolarDateTool />;
+      case 'pro-image-editor':
+        return <ImageEditorTool />;
+      case 'pro-video-editor':
+        return <ProVideoEditorTool />;
+      case 'doc-scanner':
+        return <DocumentScannerTool />;
+      case 'media-player':
+        return <MediaPlayerTool />;
+      case 'office-editor':
+        return <OfficeEditorTool />;
     }
   };
 
@@ -365,24 +382,27 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400"
-          >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Light Mode</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-4 h-4 text-slate-600 shrink-0" />
-                <span>Dark Mode</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:focus-visible:outline-indigo-400"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Light Mode</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-slate-600 shrink-0" />
+                  <span>Dark Mode</span>
+                </>
+              )}
+            </button>
+          </div>
         </header>
 
         {/* Main Viewport */}
@@ -429,6 +449,8 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
       />
+
+      <OfflineIndicator />
     </div>
   );
 }

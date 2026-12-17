@@ -24,7 +24,12 @@ export type ToolId =
   | 'svg-converter'
   | 'gradient-shadow'
   | 'weather'
-  | 'solar-date';
+  | 'solar-date'
+  | 'pro-image-editor'
+  | 'pro-video-editor'
+  | 'doc-scanner'
+  | 'media-player'
+  | 'office-editor';
 
 export type ToolGroup = 'ai' | 'programming' | 'designing' | 'utilities';
 
@@ -48,7 +53,7 @@ export const TOOLS: ToolMeta[] = [
     id: 'ai-assistant',
     name: 'AI Assistant',
     group: 'ai',
-    description: 'Chat with free and custom AI models, write, translate, summarize, code, and analyze images using your own API key.',
+    description: 'Chat with all free and paid OpenRouter models, analyze images, and save every conversation locally using your own API key.',
     shortcut: '0',
   },
   // Programming
@@ -56,7 +61,7 @@ export const TOOLS: ToolMeta[] = [
     id: 'coder',
     name: 'Coder Editor',
     group: 'programming',
-    description: 'Multi-tab code and text editor with line numbers, syntax highlighting, find & replace, and local save.',
+    description: 'Multi-tab code editor with syntax highlighting, AI inline editing for selected code, diff preview, and local save.',
     shortcut: '1',
   },
   {
@@ -135,6 +140,24 @@ export const TOOLS: ToolMeta[] = [
     group: 'designing',
     description: 'Craft CSS linear/radial gradients and multi-layered box shadows with instant CSS copy.',
   },
+  {
+    id: 'pro-image-editor',
+    name: 'Pro Image Editor',
+    group: 'designing',
+    description: 'Advanced image editor with color adjustments, professional filters, sharpen, vignette, and transformation tools.',
+  },
+  {
+    id: 'pro-video-editor',
+    name: 'Pro Video Editor',
+    group: 'designing',
+    description: 'Adjust video color grading, playback speed, trim ranges, and add text overlays.',
+  },
+  {
+    id: 'doc-scanner',
+    name: 'Document Scanner',
+    group: 'designing',
+    description: 'Scan documents using your live camera or photos with magic color, black & white thresholding, and OCR.',
+  },
 
   // Utilities
   {
@@ -208,6 +231,18 @@ export const TOOLS: ToolMeta[] = [
     name: 'Weather',
     group: 'utilities',
     description: 'Check live temperature, hourly conditions, and 7-day forecasts for any city or location.',
+  },
+  {
+    id: 'media-player',
+    name: 'Media Player',
+    group: 'utilities',
+    description: 'Universal media player for playing videos, music playlists, and viewing image slideshows.',
+  },
+  {
+    id: 'office-editor',
+    name: 'Office Files Editor',
+    group: 'utilities',
+    description: 'View, edit, create, and export spreadsheets (.xlsx, .csv, .ods) and documents (.docx, .doc, .txt, .pdf) locally.',
   },
 ];
 
