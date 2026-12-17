@@ -1,5 +1,6 @@
 import {
   Braces,
+  Bot,
   Calculator,
   CalendarDays,
   CheckSquare,
@@ -34,6 +35,8 @@ interface ToolIconProps {
 
 export function ToolIcon({ id, className = 'w-4 h-4' }: ToolIconProps) {
   switch (id) {
+    case 'ai-assistant':
+      return <Bot className={className} />;
     case 'overview':
       return <LayoutGrid className={className} />;
     case 'calculator':
